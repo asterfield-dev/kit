@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The rhythm of everything that moves: DUR and SPRING of motion.js, for a stylesheet. A test keeps the two together. */
+:root {
+  --dur-xs: 100ms; --dur-s: 170ms; --dur-m: 220ms; --dur-l: 300ms;
+  --spring: cubic-bezier(.28,1.12,.42,1);
+}
