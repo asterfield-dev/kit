@@ -3,7 +3,7 @@
 <p align="center"><strong>One motion kit for the Asterfield sites.</strong><br/>How a block moves, a choice travels, a price rolls and a row unfolds: plain JavaScript and CSS, embedded in a Go module.</p>
 
 <p align="center">
-  <a href="docs/versioning.md"><img src="https://img.shields.io/badge/version-unreleased-134FFB?style=for-the-badge&labelColor=0f172a" alt="version"></a>
+  <a href="docs/versioning.md"><img src="https://img.shields.io/badge/version-v0.1.0--alpha.1-134FFB?style=for-the-badge&labelColor=0f172a" alt="version"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/go-1.27-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=0f172a" alt="go version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-334155?style=for-the-badge&labelColor=0f172a" alt="license"></a>
 </p>

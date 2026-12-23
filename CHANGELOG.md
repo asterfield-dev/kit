@@ -11,7 +11,9 @@ See [`docs/versioning.md`](docs/versioning.md) for what the numbers mean and
 
 ## Unreleased
 
-The first version, aimed at `v0.1.0-alpha.1`: the motion kit that framy and
+## v0.1.0-alpha.1 - 2026-12-23
+
+The first version: the motion kit that framy and
 ranky carried as two copies made by hand, as one Go module.
 
 ### Added
