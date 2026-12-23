@@ -2,6 +2,7 @@
 // Uses the kit as a page does and writes what it found into <output id="said">, a line a check. browser_test.go
 // bundles it, opens it with and without reduced motion, and reads the lines. No clock runs here: a check stops
 // every animation at the moment it looks at.
+import { tell } from "./sizes.js"; // before the kit
 import { $, $$, h } from "kit:dom.js";
 import { close, DUR, fadeIn, fitSegs, fly, follow, grow, morph, motion, onScreen, opt, placeSeg, placeSegs, rise, roll, snap, spin, ticker } from "kit:motion.js";
 
@@ -48,6 +49,13 @@ async function choice() {
     check(`${attr}: the block lands on the new option`, same(box($(".ind")), last), show(box($(".ind"))));
     check(`${attr}: the copy has no name of the page`, !$(".mirror").matches(NAMES) && !$$(NAMES, $(".mirror")).length);
   }
+  // A page may say which blocks travel.
+  for (const on of [0, 1]) {
+    stage(["stays", "goes"].map((name) => h("div", { "data-seg": name }, ["one", "two"].map((x, i) => h("button", { type: "button", "aria-pressed": String(i === on) }, x)))));
+    placeSegs(document, (g) => g.dataset.seg === "goes");
+  }
+  check("placeSegs: only the blocks that are to travel do", $$("[data-seg]").map((g) => $(".ind", g).getAnimations().length).join() === (calm ? "0,0" : "0,1"));
+  await end();
   // Only radios are stacked: another page lays its options out itself.
   const long = (role) => h("div", { "data-seg": role, style: { width: "160px" } }, ["a long name", "another name"].map((x, i) =>
     h("button", { type: "button", role, "aria-pressed": String(!i), style: { flex: "1 1 0", minWidth: 0, whiteSpace: "nowrap", overflow: "hidden" } }, x, h("small", {}, " $0.1"))));
@@ -116,6 +124,39 @@ async function moves() {
   await end();
   snap(null)();
   check("a root that is not there is no error, called either way", typeof snap(null)(true) === "function");
+}
+
+// A page that keeps its elements: the same rows are put in another order, taken out and put back.
+async function keeps() {
+  const root = stage(h("div", { class: "root" })).firstChild, rows = Object.fromEntries(["a", "b", "c"].map((n) => [n, h("div", { class: "row", id: `r-${n}`, "data-k": n }, n)]));
+  const turn = (...names) => { const fin = snap(root, { kept: true, ...fades }); root.replaceChildren(...names.map((n) => rows[n])); fin(); };
+  root.replaceChildren(rows.a, rows.b, rows.c);
+  turn("c", "a");
+  check("kept: what left is as it was", rows.b.id === "r-b" && rows.b.dataset.k === "b" && !rows.b.inert && !rows.b.getAttribute("style"));
+  if (calm) return check("kept: nothing moves", !moving().length && root.children.length === 2);
+  at(0);
+  check("kept: what is seen to leave is a copy of it", root.lastChild !== rows.b && root.lastChild.textContent === "b" && eq(box(root.lastChild).top, 40));
+  at(60);
+  const half = [rows.a, rows.c].map((x) => box(x).top);
+  turn("a", "b", "c");
+  at(0);
+  check("kept: a row on its way goes on from where it is", [rows.a, rows.c].every((x, i) => eq(box(x).top, half[i])), `${box(rows.a).top} ${box(rows.c).top}, were ${half}`);
+  await end();
+  check("kept: every row lands in its place", [rows.a, rows.b, rows.c].every((x, i) => eq(box(x).top, 40 * i)) && root.children.length === 3 && !moving().length);
+}
+
+// A choice that is taken out and put back is measured again when its width changes.
+async function back() {
+  const group = h("div", { "data-seg": "back", style: { display: "flex" } }, ["one", "two"].map((x, i) => h("button", { type: "button", "aria-pressed": String(!!i), style: { flex: "1 1 0" } }, x)));
+  const s = stage(group);
+  placeSegs();
+  s.replaceChildren();
+  tell();
+  s.append(group);
+  placeSegs();
+  group.style.width = "200px";
+  tell();
+  check("a choice put back on the page follows its width", same(box($(".ind", group)), box(group.children[1])), `${show(box($(".ind", group)))} on ${show(box(group.children[1]))}`);
 }
 
 // What is far from the screen moves, or does not.
@@ -250,6 +291,29 @@ async function options() {
       `${show(box($("#a")))} ${show(box($("#c")))} ${show(box(b))}`);
     await end();
   }
+  // behind: the block that takes the place of a gone one is seen, not the gone one.
+  for (const behind of [undefined, true]) {
+    const [, root] = scene();
+    root.append(block("a", 40), block("b", 40));
+    const [gone, stays] = root.children, fin = snap(root, { ...fades, behind });
+    root.replaceChildren(stays);
+    fin();
+    at(60);
+    const b = box(stays), over = asked(() => document.elementFromPoint(150, b.top + 2));
+    check(`behind ${!!behind}: what leaves is ${behind ? "under" : "over"} what moves`, b.top < 35 && over === (behind ? stays : gone), show(b));
+    await end();
+  }
+  // near: a line of a list that comes from far, or goes far, is new or gone at once, or it travels as the others do.
+  for (const near of [true, "ends"]) {
+    const [, root] = scene(), space = h("div", { style: { height: innerHeight * 3 + "px" } }), came = [];
+    root.append(block("a", 40), block("b", 40), space, block("c", 40), block("d", 40));
+    const el = (id) => root.querySelector(`[data-k="${id}"]`), d = el("d"), fin = snap(root, { near, enter: (x) => { came.push(x.dataset.k); } });
+    root.replaceChildren(el("a"), el("c"), space, el("b"), d);
+    fin();
+    const went = [...root.querySelectorAll("[data-k]")].filter((x) => x.getAnimations().length).map((x) => x.dataset.k);
+    check(`near ${near}: ${near === true ? "what comes from far is new" : "it travels, and what is far at both ends stays"}`, `${came}|${went}` === (near === true ? "c|" : "|c,b"), `${came}|${went}`);
+    await end();
+  }
   // after: the moves wait for what leaves.
   const [, root] = scene();
   root.append(block("a", 40), block("b", 40));
@@ -307,10 +371,15 @@ async function rest() {
   rise(root.children); spin(root, 0, 180); grow(root.children); fadeIn(root); placeSeg(h("div"));
   check(`rise, spin, grow and fadeIn ${calm ? "do nothing" : "move"}`, moving().length === (calm ? 0 : 6));
   await end();
+  const times = (o) => { grow([root, root.firstChild, root.lastChild], o); return moving().map((a) => { const { delay, duration } = a.effect.getTiming(); return `${delay}+${duration}`; }).join(); };
+  const plain = times();
+  await end();
+  check("grow: as said, or by the numbers a page gives", calm ? !plain : `${plain} ${times({ dur: DUR.m, step: 50, most: 80 })}` === "0+300,10+300,20+300 0+220,50+220,80+220", plain);
+  await end();
 }
 
 check(`motion is ${calm ? "off" : "on"}`, motion() === !calm);
-for (const part of [choice, arrows, moves, far, unfold, unfoldTall, unfoldTwice, options, rest]) {
+for (const part of [choice, arrows, moves, keeps, back, far, unfold, unfoldTall, unfoldTwice, options, rest]) {
   try { await part(); } catch (e) { check(`${part.name}: ${e.stack}`, false); }
 }
 said.append("done\n");

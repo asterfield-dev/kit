@@ -29,10 +29,11 @@ export const rise = (els, o = {}) =>
 export const spin = (el, from, to, o = {}) =>
   anim(el, [{ transform: `rotate(${from}deg)` }, { transform: `rotate(${to}deg)` }], { duration: DUR.m, easing: SPRING, ...o });
 export const fadeIn = (el, o = {}) => anim(el, [{ opacity: 0 }, { opacity: 1 }], { duration: DUR.s, fill: "backwards", ...o });
-// The bars of a table grow from nothing to their length, the first first. The ink of a bar is its ::after.
+// The bars of a table grow from nothing to their length, the first first. The ink of a bar is its ::after. step is how
+// much later each one starts, and most the latest start of all.
 export const grow = (els, o = {}) =>
   [...els].forEach((el, i) =>
-    anim(el, [{ transform: "scaleX(0)" }, { transform: "none" }], { pseudoElement: "::after", duration: DUR.l, delay: (o.delay || 0) + Math.min(120, i * 10), fill: "backwards" }));
+    anim(el, [{ transform: "scaleX(0)" }, { transform: "none" }], { pseudoElement: "::after", duration: o.dur || DUR.l, delay: (o.delay || 0) + Math.min(o.most ?? 120, i * (o.step ?? 10)), fill: "backwards" }));
 
 // Is a box on a screen this tall, or within half a screen of it? What is farther nobody would see move.
 const within = (r, tall) => r.bottom > -tall / 2 && r.top < tall * 1.5;
@@ -77,7 +78,8 @@ const segRO = new ResizeObserver((es) => {
   const gs = [];
   for (const e of es) {
     const g = e.target;
-    if (!g.isConnected) { segRO.unobserve(g); continue; }
+    // A page may keep a group it takes out and put it back later: it is watched again from then (measureSeg).
+    if (!g.isConnected) { segRO.unobserve(g); g._ro = 0; continue; }
     // Fonts can land between the first draw and the first observation.
     if (g.clientWidth !== g._w) gs.push(g);
   }
@@ -85,11 +87,12 @@ const segRO = new ResizeObserver((es) => {
   for (const draw of gs.map((g) => measureSeg(g, true))) draw?.(false);
 });
 export function placeSeg(g, animate = true, force = false) { rove(g); measureSeg(g, force)?.(animate); }
+function watchSeg(g) { if (!g._ro) { g._ro = 1; segRO.observe(g); } }
 // measureSeg only reads, and gives back the writes: many groups then share one layout instead of one each.
 function measureSeg(g, force = false) {
   if (!g.isConnected || !g.offsetParent) return null;
   const on = g.querySelector(CHOSEN);
-  if (!force && on && g._on === on && g.querySelector(":scope > .ind")) return null;
+  if (!force && on && g._on === on && g.querySelector(":scope > .ind")) { watchSeg(g); return null; }
   const key = g.dataset.seg;
   if (!on) return () => { g._on = on; g.querySelector(":scope > .ind")?.remove(); SEGPOS.delete(key); };
   const r = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight }, cw = g.clientWidth;
@@ -115,7 +118,7 @@ function drawSeg(g, on, key, r, cw, animate) {
   ind.style.transform = `translate(${r.x}px, ${r.y}px)`;
   mirror.style.transform = `translate(${-r.x}px, ${-r.y}px)`;
   g.append(ind);
-  if (!g._ro) { g._ro = 1; segRO.observe(g); }
+  watchSeg(g);
   const v = on.dataset.v ?? on.textContent, prev = SEGPOS.get(key);
   // The page can draw the whole group anew between two presses. Keep its path, without its old elements, to go on
   // from the spot that is on the screen.
@@ -150,11 +153,13 @@ function drawSeg(g, on, key, r, cw, animate) {
   g._travel = ind.animate(a, o);
   mirror.animate(b, o);
 }
-export function placeSegs(root = document) {
+// Every group of the page. animate(group) says whether the block of a group travels: on a page that has just come it
+// may belong at its place from the start. All of them travel unless it says no.
+export function placeSegs(root = document, animate = () => true) {
   const gs = [...root.querySelectorAll("[data-seg]")];
   gs.forEach(rove);
   fitSegs(gs);
-  for (const draw of gs.map((g) => measureSeg(g))) draw?.(true);
+  gs.map((g) => [measureSeg(g), g]).forEach(([draw, g]) => draw?.(animate(g)));
   segLead = null; segChain = 0;
 }
 // A row of radios with a second line in <small> that cannot keep every name on one line stacks all of them (the
@@ -218,12 +223,17 @@ document.addEventListener("keydown", (e) => {
    dur, ease   of the moves, DUR.m and EASE unless said.
    enter   (el, i, wait) => a new thing comes in, the i-th of them.
    leave   (el) => a gone one leaves: a copy for the eye in its old place, removed when the animation it gives ends.
+   behind  what leaves lies under the blocks that move, and not over them: they take its place while it goes.
    after   how many ms the moves wait while something leaves.
    rel     the root itself moves, and something else animates that: only what moves inside it is moved.
    box     true or (el) => boolean: a box that changed its size scales from the old one. What keep names inside it
            (a selector) keeps its own shape meanwhile.
-   near    what was, or is, farther than half a screen from the screen does not move, and what comes from that far
-           comes in as new: a card does not fly across three screens.
+   near    true: what was, or is, farther than half a screen from the screen does not move, and what comes from that
+           far comes in as new: a card does not fly across three screens. "ends": what is near at either end of its
+           way moves. The lines of a list then keep their order on the way, and none stands where another passes.
+   kept    the page keeps its elements from draw to draw, and may put back one it took out. So what is seen to
+           leave is a copy, where without this it is the element itself, which is spent; and an element that is
+           still on its way from the last change goes on from where it is on the screen.
    under   (el) => boolean: a thing that unfolds under the row before it, and folds back.
 
    An under thing neither fades nor grows. New, it stands at its place at once, and the blocks after it, on their
@@ -244,6 +254,7 @@ function before(el, els) {
   }
   return b;
 }
+const ways = new WeakMap(); // the move an element is on
 export function snap(root, o = {}) {
   if (!root || !motion()) return () => () => {};
   const key = o.key || "data-k", name = (el) => el?.getAttribute(key), old = new Map(), were = keyed(root, key);
@@ -257,28 +268,32 @@ export function snap(root, o = {}) {
   // One that had no box (hidden, as an empty row) was never seen.
   const seen = (p) => !!p && p.r.width > 0 && p.r.height > 0;
   const read = () => {
-    const r1 = root.getBoundingClientRect(), now = keyed(root, key), tall = innerHeight;
+    const now = keyed(root, key);
+    // Where an element stands is read without the move it is on.
+    if (o.kept) for (const el of now) ways.get(el)?.cancel();
+    const r1 = root.getBoundingClientRect(), tall = innerHeight;
     const rm = o.rel ? { dx: r0.left - r1.left, dy: r0.top - r1.top } : { dx: 0, dy: 0 };
     const at = new Map(now.map((el) => [el, el.getBoundingClientRect()])), by = new Map(now.map((el) => [name(el), el]));
     const left = root.scrollLeft, top = root.scrollTop;
     const here = (r) => !o.near || within(r, tall);
     const folds = !!o.under && (now.some((el) => !seen(old.get(name(el))) && here(at.get(el)) && o.under(el))
       || [...old].some(([k, p]) => p.under && !by.has(k) && seen(p) && here(p.r)));
-    return () => write({ r1, now, rm, at, by, left, top, here, folds });
+    return () => write({ r1, now, rm, at, by, left, top, here, folds, ends: folds || o.near === "ends" });
   };
-  const write = ({ r1, now, rm, at, by, left, top, here, folds }) => {
-    const news = [], unfolded = [], folded = [], moved = new Map();
+  const write = ({ r1, now, rm, at, by, left, top, here, folds, ends }) => {
+    const news = [], unfolded = [], gone = [], moved = new Map(), inside = (list, el) => list.some((x) => x.contains(el));
     // What goes under does not fade, so nothing waits for it.
     const wait = o.after && [...old].some(([k, p]) => !by.has(k) && !p.under) ? o.after : 0;
     const timing = { duration: o.dur || DUR.m, easing: o.ease || EASE, delay: wait, fill: "backwards" };
     // How far the keyed thing around an element moves, or the root: the element goes that far without a move of its own.
     const carried = (el) => { const up = el.parentElement?.closest(`[${key}]`); return (up && root.contains(up) && moved.get(up)) || rm; };
-    const glide = (el, dx, dy) => el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], timing);
+    const send = (el, kf) => { ways.set(el, el.animate(kf, timing)); };
+    const glide = (el, dx, dy) => send(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }]);
     for (const el of now) {
       const p = old.get(name(el)), b = at.get(el);
-      if (!seen(p) || !(here(p.r) || (folds && here(b)))) {
+      if (!seen(p) || !(here(p.r) || (ends && here(b)))) {
         // What is inside an unfolded thing is there with it.
-        if (!here(b) || unfolded.some((u) => u.contains(el))) continue;
+        if (!here(b) || inside(unfolded, el)) continue;
         if (!o.under?.(el)) { news.push(el); continue; }
         const pm = carried(el), go = moved.get(before(el, now)) || pm, dx = go.dx - pm.dx, dy = go.dy - pm.dy;
         unfolded.push(el);
@@ -286,7 +301,7 @@ export function snap(root, o = {}) {
         if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) glide(el, dx, dy);
         continue;
       }
-      if (!here(b) && !folds) continue;
+      if (!here(b) && !ends) continue;
       const pm = carried(el);
       const scales = typeof o.box === "function" ? o.box(el) : o.box;
       // A wrapper whose width changed and which does not scale does not go sideways: moved at its new width
@@ -307,13 +322,14 @@ export function snap(root, o = {}) {
         for (let i = 0; i <= N; i++) { const e = ease(i / N); kf.push({ transform: `scale(${1 / (sx + (1 - sx) * e)}, ${1 / (sy + (1 - sy) * e)})` }); }
         c.animate(kf, { ...timing, easing: "linear" });
       }
-      el.animate([{ transformOrigin: "0 0", transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transformOrigin: "0 0", transform: "none" }], timing);
+      send(el, [{ transformOrigin: "0 0", transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transformOrigin: "0 0", transform: "none" }]);
     }
     news.forEach((el, i) => o.enter?.(el, i, wait));
     let low = null;
     for (const [k, p] of old) {
-      if (by.has(k) || !seen(p) || !here(p.r) || !(p.under || o.leave) || folded.some((f) => f.contains(p.el))) continue;
-      const g = p.el, off = p.under ? rm : { dx: 0, dy: 0 };
+      if (by.has(k) || !seen(p) || !here(p.r) || !(p.under || o.leave) || inside(gone, p.el)) continue;
+      if (p.under) gone.push(p.el);
+      const g = o.kept ? p.el.cloneNode(true) : p.el, off = p.under ? rm : { dx: 0, dy: 0 };
       const pos = { position: "absolute", left: p.r.left - r1.left + left - off.dx + "px", top: p.r.top - r1.top + top - off.dy + "px",
         width: p.r.width + "px", height: p.r.height + "px", margin: "0", pointerEvents: "none" };
       nameless(g);
@@ -334,11 +350,11 @@ export function snap(root, o = {}) {
         // First in the root, it is painted over the page that stands and under all that moves after it.
         if (low) low.after(host); else root.prepend(host);
         low = host;
-        folded.push(g);
         const go = moved.get(by.get(p.after)) || rm;
         a = host.animate([{ transform: "none" }, { transform: `translate(${rm.dx - go.dx}px, ${rm.dy - go.dy}px)` }], { ...timing, fill: "both" });
       } else {
-        root.append(host);
+        // Over the page it goes from; or behind, under all that is moved or has a layer of its own.
+        if (o.behind) root.prepend(host); else root.append(host);
         a = o.leave(g);
       }
       if (a) a.finished.then(done, done); else done();

@@ -100,11 +100,11 @@ in a browser without a bundler.
 | `rise(els, { x, y, step, delay, dur, ease })` | Things come in one after another, from 8 px below unless said |
 | `spin(el, from, to, options)` | An arrow turns, in degrees |
 | `fadeIn(el, options)` | One thing comes in |
-| `grow(els, { delay })` | The bars of a table grow, each the `::after` of its element |
+| `grow(els, { delay, dur, step, most })` | The bars of a table grow, each the `::after` of its element: `step` later than the one before, and none later than `most` |
 | `close(rect)` | Whether a box is on the screen or within half a screen of it |
 | `onScreen(els)` | Those of the elements that are on the screen |
 | `placeSeg(group, animate, force)` | Puts the block of one choice on the option chosen |
-| `placeSegs(root)` | The same for every `data-seg` in the root, and they travel |
+| `placeSegs(root, animate)` | The same for every `data-seg` in the root, and they travel, unless `animate(group)` says no |
 | `fitSegs(groups)` | Stacks a row of radios that is too long for one line, and gives back the groups that changed |
 | `opt({ key, v, on, pick, cls, title, disabled }, ...kids)` | An option of a radio group. The arrows, Home and End choose, the other way round in a right-to-left line |
 | `leadSeg(key)` | The group that was pressed: its block goes first, the others a beat later |
@@ -147,10 +147,12 @@ gives back the writes, so that several of them share one layout.
 | `dur`, `ease` | Of the moves, `DUR.m` and `EASE` unless said |
 | `enter(el, i, wait)` | A new thing comes in |
 | `leave(el)` | A gone one leaves: it is put back where it was until the animation this returns ends |
+| `behind` | What leaves lies under the blocks that move, not over them |
 | `after` | How many ms the moves wait while something leaves |
 | `rel` | The root moves by an animation of its own: only what moves inside it is moved |
 | `box`, `keep` | Which things scale when their size changes, and what in them keeps its shape |
-| `near` | What was or is farther than half a screen from the screen does not move |
+| `near` | `true`: what was or is farther than half a screen from the screen does not move. `"ends"`: what is near at either end of its way does, so the lines of a list keep their order as they go |
+| `kept` | The page keeps its elements and may put back one it took out: what is seen to leave is a copy, and an element still on its way from the last change goes on from where it is |
 | `under(el)` | Which things unfold under the row before them. See below |
 
 The root is positioned (`position: relative`) and has no border, and the page
