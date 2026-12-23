@@ -19,7 +19,7 @@ import (
 var exports = map[string][]string{
 	"motion.js": {
 		"DUR", "EASE", "LOOP", "OUT", "SNAP", "SPRING", "WAVE",
-		"anim", "close", "fadeIn", "fitSegs", "fly", "follow", "grow", "leadSeg", "morph", "motion", "onScreen",
+		"anim", "carry", "close", "fadeIn", "fitSegs", "fly", "follow", "grow", "land", "leadSeg", "morph", "motion", "onScreen",
 		"opt", "placeSeg", "placeSegs", "rise", "roll", "snap", "spin", "ticker",
 	},
 	"dom.js": {"$", "$$", "h"},

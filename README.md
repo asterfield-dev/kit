@@ -110,6 +110,8 @@ in a browser without a bundler.
 | `leadSeg(key)` | The group that was pressed: its block goes first, the others a beat later |
 | `snap(root, options)` | What stays moves to its new place, what is new comes in, what is gone leaves. See [Snap](#snap) |
 | `morph(root, mutate, options)` | `snap` around one change |
+| `carry(root, things, { dur, ease })` | A name goes from one page to the next, where it has another look. See [Carry](#carry) |
+| `land()` | Ends what `carry` has on its way, at once |
 | `follow(host)` | The children of a column glide when one above them grows |
 | `ticker(box, oldText, dir)` | A name that changed rolls |
 | `roll(el, text, dir)` | A price is an odometer: only the characters that changed roll |
@@ -176,6 +178,37 @@ in it:
 - What comes after the thing has a key, or it jumps while the rest travels.
 - Under the last block there is no curtain. A thing taller than all the blocks
   after it is seen there at once.
+
+## Carry
+
+`snap` moves an element. `carry` is for a thing that is on one page and on the
+next one, there in another size and another look: the name in a row and the
+heading of the page the row opens. Letters that are scaled look bad, so two
+copies go the same way, each in its own size: the old look fades out and the new
+one in. The thing itself is not seen until they land.
+
+It is called as `snap` is, before the page is drawn again, and gives back the
+same `fin`. The writes give back how many things go.
+
+```js
+const fin = carry(root, () => [["name", $("h1, .row.pressed b")]]);
+draw();
+const go = fin(true)();
+```
+
+`things` says what goes, `[[name, element], ...]`. It is asked before the change
+and after it, and what has a box on the screen both times under the same name
+goes. The duration is `DUR.m` and the curve `EASE` unless said.
+
+- The copies lie in the root, which is positioned, outside what the page draws
+  anew in it, so the page can come in by a motion of its own. With anything on
+  its way it is better to wait a little, or the names pass over its words.
+- A copy stands in wrappers with the classes of its old parents. A rule of the
+  stylesheet that asks for the tag or the id of a parent does not reach it.
+- A copy has `data-carry`, `"old"` or `"new"`. A name that had a ground of its
+  own leaves it behind, and may need another colour on its way.
+- The next `carry` ends the one before it. A page that changes in another way
+  meanwhile calls `land()`.
 
 ## The Rules Of Motion
 

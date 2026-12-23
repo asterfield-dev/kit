@@ -254,15 +254,30 @@ function before(el, els) {
   }
   return b;
 }
+// The classes of what an element stands in, from its parent up to the root.
+const chainOf = (el, root) => { const c = []; for (let a = el.parentElement; a && a !== root; a = a.parentElement) c.push(a.getAttribute("class") || ""); return c; };
+// Makes g, a copy or an element that is spent, a thing for the eye alone, and gives what is to be put into the root.
+// Wrappers with the old parents' classes and no boxes of their own keep the look those gave it.
+function shade(g, chain, pos) {
+  nameless(g);
+  g.setAttribute("aria-hidden", "true"); g.inert = true;
+  if (!chain.length) { Object.assign(g.style, pos); return g; }
+  const host = h("div", { "aria-hidden": "true" });
+  let cur = host;
+  for (const cls of chain.slice().reverse()) { const w = h("div", { class: cls }); w.style.display = "contents"; cur.append(w); cur = w; }
+  cur.append(g);
+  Object.assign(host.style, pos);
+  Object.assign(g.style, { position: "static", width: pos.width, height: pos.height, margin: "0" });
+  return host;
+}
 const ways = new WeakMap(); // the move an element is on
 export function snap(root, o = {}) {
   if (!root || !motion()) return () => () => {};
   const key = o.key || "data-k", name = (el) => el?.getAttribute(key), old = new Map(), were = keyed(root, key);
   KEYS.add(key);
-  const chainOf = (el) => { const c = []; for (let a = el.parentElement; a && a !== root; a = a.parentElement) c.push(a.getAttribute("class") || ""); return c; };
   for (const el of were) {
     const under = !!o.under?.(el);
-    old.set(name(el), { el, r: el.getBoundingClientRect(), chain: chainOf(el), under, after: under ? name(before(el, were)) : null });
+    old.set(name(el), { el, r: el.getBoundingClientRect(), chain: chainOf(el, root), under, after: under ? name(before(el, were)) : null });
   }
   const r0 = root.getBoundingClientRect();
   // One that had no box (hidden, as an empty row) was never seen.
@@ -332,18 +347,7 @@ export function snap(root, o = {}) {
       const g = o.kept ? p.el.cloneNode(true) : p.el, off = p.under ? rm : { dx: 0, dy: 0 };
       const pos = { position: "absolute", left: p.r.left - r1.left + left - off.dx + "px", top: p.r.top - r1.top + top - off.dy + "px",
         width: p.r.width + "px", height: p.r.height + "px", margin: "0", pointerEvents: "none" };
-      nameless(g);
-      g.setAttribute("aria-hidden", "true"); g.inert = true;
-      let host = g;
-      if (p.chain.length) {
-        // Wrappers with the old parents' classes and no boxes of their own keep the look those gave it.
-        host = h("div", { "aria-hidden": "true" });
-        let cur = host;
-        for (const cls of p.chain.slice().reverse()) { const w = h("div", { class: cls }); w.style.display = "contents"; cur.append(w); cur = w; }
-        cur.append(g);
-        Object.assign(host.style, pos);
-        Object.assign(g.style, { position: "static", width: pos.width, height: pos.height, margin: "0" });
-      } else Object.assign(g.style, pos);
+      const host = shade(g, p.chain, pos);
       const done = () => { g.remove(); host.remove(); };
       let a;
       if (p.under) {
@@ -359,6 +363,56 @@ export function snap(root, o = {}) {
       }
       if (a) a.finished.then(done, done); else done();
     }
+  };
+  return (later) => (later ? read() : read()());
+}
+
+/* What stands on one page and on the next, there in another look: the name in a row and the heading of the page that
+   row opens. Scaled from one size to the other, letters look bad. So it goes as two copies, each in its own size and
+   its own look: the old one fades out and the new one in, both along the one way from the old place to the new, by
+   their left edges and their middles. The thing itself is not seen until they land.
+
+   carry is called before the page is drawn again, as snap is, and gives back the same fin. things says what goes,
+   [[name, element], ...]: it is asked before the change and after it, and what has the same name both times and is on
+   the screen both times goes. The copies lie over the root, which is positioned, outside whatever is drawn anew in it,
+   so the page under them may come in by a motion of its own: the writes give back how many go, and with any the page
+   had better wait until they are most of their way, or they pass over its words. A copy is known by data-carry, "old"
+   or "new": a page whose name had a ground of its own, left behind, gives the old one another colour by it. */
+const aloft = new Set(), TURNED = 0.7; // how far on their way the new look has taken over
+// Ends what is on its way, at once: the next change of the page has come before it landed. carry does so too.
+export function land() { for (const end of [...aloft]) end(); }
+export function carry(root, things, o = {}) {
+  land();
+  if (!root || !motion()) return () => () => {};
+  const tall = innerHeight;
+  // The box of what is inside a line of text is that of its letters: a copy with lines as high has them at the same place.
+  const look = ([name, el]) => ({ name, el, r: el.getBoundingClientRect(), chain: chainOf(el, root), line: getComputedStyle(el).display === "inline" });
+  const seen = ({ r }) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < tall;
+  // The old look is copied before the change: the page may draw the same element anew.
+  const was = new Map(things().map(look).filter(seen).map((x) => [x.name, { ...x, copy: x.el.cloneNode(true) }]));
+  const read = () => {
+    const to = things().filter(([name]) => was.has(name)).map(look).filter(seen), r0 = root.getBoundingClientRect(), left = root.scrollLeft, top = root.scrollTop;
+    return () => {
+      const timing = { duration: o.dur || DUR.m, easing: o.ease || EASE, fill: "both" };
+      for (const b of to) {
+        const a = was.get(b.name), dx = b.r.left - a.r.left, dy = (b.r.top + b.r.bottom - a.r.top - a.r.bottom) / 2;
+        const put = ({ r, chain, line, copy }, which, kf) => {
+          const host = shade(copy, chain, { position: "absolute", left: r.left - r0.left + left + "px", top: r.top - r0.top + top + "px", width: r.width + "px", height: r.height + "px", margin: "0", pointerEvents: "none" });
+          if (line) Object.assign(copy.style, { display: "block", lineHeight: r.height + "px" });
+          host.dataset.carry = which;
+          root.append(host);
+          return [host, host.animate(kf, timing)];
+        };
+        // The one is gone and the other whole a good way before the end, or two names would be read as one for long.
+        const gone = put(a, "old", [{ transform: "none", opacity: 1 }, { opacity: 0, offset: TURNED }, { transform: `translate(${dx}px, ${dy}px)`, opacity: 0 }]);
+        const come = put({ ...b, copy: b.el.cloneNode(true) }, "new", [{ transform: `translate(${-dx}px, ${-dy}px)`, opacity: 0 }, { opacity: 1, offset: TURNED }, { transform: "none", opacity: 1 }]);
+        const hold = b.el.animate([{ opacity: 0 }, { opacity: 0 }], timing);
+        const end = () => { aloft.delete(end); hold.cancel(); for (const [host, move] of [gone, come]) { move.cancel(); host.remove(); } };
+        aloft.add(end);
+        come[1].finished.then(end, () => {});
+      }
+      return to.length;
+    };
   };
   return (later) => (later ? read() : read()());
 }

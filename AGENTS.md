@@ -25,8 +25,8 @@ Keep kit small: the motion of the family's sites, and nothing about one site.
   behave differently, it is an option, and its default is what the first one
   had: a site that bumps the kit must not start to move another way.
 - An export that only one site uses stays (`roll`, `ticker`, `follow` are
-  framy's, `grow`, `close`, `onScreen` ranky's): the site would keep a copy
-  of the rest for it.
+  framy's, `grow`, `close`, `onScreen`, `carry`, `land` ranky's): the site would
+  keep a copy of the rest for it.
 
 ## Motion
 
@@ -44,6 +44,10 @@ Keep kit small: the motion of the family's sites, and nothing about one site.
   leaves nothing in the page. `testdata/page.js` runs the same scenes that way.
 - A copy for the eye has no `id` and no key (`nameless`), is `aria-hidden` and
   `inert`.
+- `carry` puts its copies into the root, never into what the page draws anew, and
+  the real element is only hidden by an animation: whatever ends it, `land`, a
+  next `carry` or the end of the way, takes the copies and that animation away
+  together. Nothing of it is written into the element.
 - `under` of `snap` is a matter of what is painted over what. What folds is the
   first child of the root and moves by an animation of its own, so it is a
   layer over the page that stands and under every block after it that moves.

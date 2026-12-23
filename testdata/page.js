@@ -4,7 +4,7 @@
 // every animation at the moment it looks at.
 import { tell } from "./sizes.js"; // before the kit
 import { $, $$, h } from "kit:dom.js";
-import { close, DUR, fadeIn, fitSegs, fly, follow, grow, morph, motion, onScreen, opt, placeSeg, placeSegs, rise, roll, snap, spin, ticker } from "kit:motion.js";
+import { carry, close, DUR, fadeIn, fitSegs, fly, follow, grow, land, morph, motion, onScreen, opt, placeSeg, placeSegs, rise, roll, snap, spin, ticker } from "kit:motion.js";
 
 const said = document.body.appendChild(h("output", { id: "said", hidden: true }));
 const check = (name, ok, more = "") => { said.append(`${ok ? "ok" : "FAIL"} ${name}${ok || !more ? "" : ": " + more}\n`); };
@@ -378,8 +378,59 @@ async function rest() {
   await end();
 }
 
+// A name in a row becomes the heading of the page the row opens, and goes back.
+async function carried() {
+  const view = h("div", { class: "view" }), root = stage(h("style", {}, ".big {font: 700 40px/1.3 sans-serif;}"), view);
+  root.style.position = "relative";
+  const row = () => h("div", { class: "line dark", style: { padding: "300px 0 0 40px" } }, h("b", { id: "name", "data-k": "name", style: { font: "700 16px/1 sans-serif", display: "inline-block" } }, "Coding"), h("i", { id: "only" }, "only here"));
+  const page = () => h("div", { class: "page" }, h("h1", { class: "big", style: { margin: "20px 0 0 200px" } }, "The ", h("a", { id: "name", href: "#" }, "Coding index")));
+  const things = () => ["name", "only"].map((id) => [id, $(`#${id}`, view)]).filter(([, el]) => el);
+  const go = (to) => { const fin = carry(root, things); view.replaceChildren(to()); const write = fin(true); view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.s }); write(); };
+  const copies = () => $$("[data-carry]", root), middle = (r) => (r.top + r.bottom) / 2, seen = (el) => Number(getComputedStyle(el).opacity);
+  view.replaceChildren(row());
+  const was = box($("#name", view));
+  go(page);
+  const is = box($("#name", view));
+  if (calm) {
+    check("carry: the page is there at once", !copies().length && !$("#name", view).getAnimations().length);
+    return;
+  }
+  const [old, now] = copies();
+  check("carry: only what is on both pages goes, as two copies over the page", copies().map((x) => x.dataset.carry).join() === "old,new" && copies().every((x) => x.parentNode === root) && old.textContent === "Coding" && now.textContent === "Coding index");
+  at(0);
+  check("carry: the old look starts from its place, whole", same(box(old), was) && seen(old) === 1 && seen(now) === 0, show(box(old)));
+  check("carry: the new one starts there by its left edge and its middle", eq(box(now).left, was.left) && eq(middle(box(now)), middle(was)), show(box(now)));
+  at(70);
+  check("carry: they go together, each in its own size, and the one fades as the other comes", eq(box(old).left, box(now).left) && eq(middle(box(old)), middle(box(now))) && eq(box(old).height, was.height) && eq(box(now).height, is.height)
+    && box(old).left > was.left + 1 && box(old).left < is.left - 1 && eq(seen(old) + seen(now), 1, 0.02));
+  check("carry: the name of the page is not seen meanwhile, and the page comes in by itself", seen($("#name", view)) === 0 && view.getAnimations().length === 1);
+  check("carry: a copy keeps the classes it stood in, and has no name of the page", !!$(".line.dark b", old) && copies().every((x) => $("[inert]", x) && !x.matches(NAMES) && !$$(NAMES, x).length));
+  at(DUR.m - 0.01);
+  const letters = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+  check("carry: the new look lands on the name, letter on letter", same(box(now), is) && same(letters($("a", now)), letters($("#name", view))), `${show(letters($("a", now)))} ${show(letters($("#name", view)))}`);
+  await end();
+  check("carry: nothing is left of it", !copies().length && !moving().length && seen($("#name", view)) === 1);
+  // The next change comes before they land.
+  go(row);
+  at(60);
+  const half = $("#name", view);
+  go(page);
+  check("carry: another one ends the one on its way", copies().length === 2 && !half.getAnimations().length);
+  land();
+  check("carry: and so does land", !copies().length && !$("#name", view).getAnimations().length);
+  await end();
+  // One end of the way is off the screen.
+  view.replaceChildren(row());
+  const fin = carry(root, things);
+  view.replaceChildren(page());
+  view.style.paddingTop = "3000px";
+  fin();
+  check("carry: what is off the screen at either end does not go", !copies().length);
+  await end();
+}
+
 check(`motion is ${calm ? "off" : "on"}`, motion() === !calm);
-for (const part of [choice, arrows, moves, keeps, back, far, unfold, unfoldTall, unfoldTwice, options, rest]) {
+for (const part of [choice, arrows, moves, keeps, back, far, unfold, unfoldTall, unfoldTwice, options, carried, rest]) {
   try { await part(); } catch (e) { check(`${part.name}: ${e.stack}`, false); }
 }
 said.append("done\n");

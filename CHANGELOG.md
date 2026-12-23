@@ -36,6 +36,9 @@ ranky carried as two copies made by hand, as one Go module.
   into its place, where without it it lies over them.
 - **`near: "ends"`** for `snap`: what comes from far, or goes far, travels too,
   where `near: true` lets it fade in at its place while others pass over it.
+- **`carry` and `land`**: a name goes from one page to the next, where it stands
+  in another size and another look: as two copies on one way, the old fading out
+  and the new in, with nothing scaled. ranky's: from a row to the page it opens.
 - `placeSegs` takes a second argument that says which blocks travel, and `grow`
   takes `dur`, `step` and `most`. Without them both do what framy's do.
 - The block of a choice that was taken off the page and put back follows the
