@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The least a page gives the kit: a block of ink, a positioned root and an opaque ground for what moves. */
+@import "kit:tokens.css";
+
+* {box-sizing: border-box;}
+body {margin: 0; font: 16px/20px monospace;}
+button {font: inherit; border: 0; margin: 0; padding: 0 12px; height: 30px; background: #ddd;}
+[data-seg] {position: relative; isolation: isolate; display: flex; width: 400px;}
+.stack > button {height: 50px;}
+.ind, .ind > .mirror {transform-origin: 0 0;}
+.ind {position: absolute; left: 0; top: 0; z-index: 3; background: #000; pointer-events: none; overflow: hidden;}
+.ind > .mirror {position: absolute; left: 0; top: 0; margin: 0; max-width: none;}
+.root {position: relative; width: 300px;}
+.panel {background: #9ab;} /* a ground between the root and the blocks must not hide what folds */
+.row {height: 40px; background: #ccc;}
+.more {background: #eef;}
+.more > i {display: block; height: 20px;}

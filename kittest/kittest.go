@@ -6,7 +6,7 @@
 //
 //	func TestMotion(t *testing.T) {
 //		kittest.Tokens(t, "app/app.css")
-//		kittest.Styles(t, "app/*.css")
+//		kittest.Styles(t, "app/app.css")
 //		kittest.Scripts(t, "app/src/*.js")
 //	}
 //

@@ -296,7 +296,8 @@ export function snap(root, o = {}) {
       if (el.dataset.km === "stay") continue;
       const resized = scales && b.width && b.height && (Math.abs(p.r.width - b.width) > 1 || Math.abs(p.r.height - b.height) > 1);
       const dx = still ? 0 : p.r.left - b.left - pm.dx, dy = p.r.top - b.top - pm.dy;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && !resized) continue;
+      // Next to something that goes under, a block that stands moves by nothing: it is painted over it all the same.
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && !resized && !folds) continue;
       // The corner a box scales from is in the keyframes of a box only: the browser composites no animation that has it.
       if (!resized) { glide(el, dx, dy); continue; }
       const sx = p.r.width / b.width, sy = p.r.height / b.height;
